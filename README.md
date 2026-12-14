@@ -6,7 +6,8 @@
 
 ## Стек
 
-- **Backend:** Python 3.11+, Flask, Flask-SQLAlchemy (SQLite; PostgreSQL включается через `DATABASE_URL`)
+- **Backend:** Python 3.12+, Flask, Flask-SQLAlchemy (SQLite по умолчанию;
+  облачный PostgreSQL Supabase — через `DATABASE_URL`, см. [docs/SUPABASE.md](docs/SUPABASE.md))
 - **Frontend:** Jinja2-шаблоны, чистый HTML/CSS (без внешних CDN — работает в закрытом контуре)
 - **Импорт:** OpenAlex (REST, без ключа), Scopus (Elsevier REST API, по ключу), РИНЦ (CSV/XLSX из eLibrary)
 
