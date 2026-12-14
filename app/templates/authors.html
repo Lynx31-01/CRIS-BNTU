@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Авторы — CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Авторы</h1>
+
+<form method="get" class="filters panel">
+    <input type="text" name="q" placeholder="Поиск по ФИО" value="{{ search }}">
+    <select name="sort">
+        <option value="name" {% if sort == 'name' %}selected{% endif %}>По алфавиту</option>
+        <option value="pubs" {% if sort == 'pubs' %}selected{% endif %}>По числу публикаций</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Найти</button>
+    <a class="btn" href="{{ url_for('authors.list_authors') }}">Сброс</a>
+</form>
+
+<div class="table-wrap panel">
+    <table>
+        <thead>
+        <tr>
+            <th>ФИО</th>
+            <th>Организация</th>
+            <th>ORCID</th>
+            <th>Scopus ID</th>
+            <th>Публикаций</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for author, pub_count in pagination.items %}
+        <tr>
+            <td><a href="{{ url_for('authors.author_detail', author_id=author.id) }}">{{ author.full_name }}</a></td>
+            <td>{{ author.affiliation | truncate(45) if author.affiliation else '—' }}</td>
+            <td>{% if author.orcid %}<a href="https://orcid.org/{{ author.orcid }}" target="_blank" rel="noopener">{{ author.orcid }}</a>{% else %}—{% endif %}</td>
+            <td>{{ author.scopus_id or '—' }}</td>
+            <td>{{ pub_count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">Авторы не найдены</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include "_pagination.html" %}
+{% endblock %}

@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cris
+      POSTGRES_USER: cris
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://cris:${POSTGRES_PASSWORD}@db:5432/cris
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      OPENALEX_INSTITUTION_ID: ${OPENALEX_INSTITUTION_ID:-I45812101}
+      OPENALEX_MAILTO: ${OPENALEX_MAILTO:-}
+      OPENALEX_API_KEY: ${OPENALEX_API_KEY:-}
+      SCOPUS_API_KEY: ${SCOPUS_API_KEY:-}
+      SCOPUS_INST_TOKEN: ${SCOPUS_INST_TOKEN:-}
+      SCOPUS_AFFIL_QUERY: ${SCOPUS_AFFIL_QUERY:-}
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

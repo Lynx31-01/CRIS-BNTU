@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Отчёты — CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Отчёты</h1>
+
+<div class="cards">
+    <div class="card">
+        <div class="card-label">Выгрузка публикаций (CSV)</div>
+        <a class="btn btn-primary" href="{{ url_for('reports.publications_csv') }}">Скачать CSV</a>
+    </div>
+    <div class="card">
+        <div class="card-label">Выгрузка авторов (CSV)</div>
+        <a class="btn btn-primary" href="{{ url_for('reports.authors_csv') }}">Скачать CSV</a>
+    </div>
+</div>
+
+<section class="panel">
+    <h2>Публикации по годам</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Год</th><th>Публикаций</th></tr></thead>
+            <tbody>
+            {% for year, count in by_year %}
+            <tr><td>{{ year }}</td><td>{{ count }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="muted">Нет данных</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>По типам публикаций</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Тип</th><th>Количество</th></tr></thead>
+            <tbody>
+            {% for pub_type, count in by_type %}
+            <tr><td>{{ pub_type }}</td><td>{{ count }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="muted">Нет данных</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>Топ изданий</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Издание</th><th>Публикаций</th></tr></thead>
+            <tbody>
+            {% for src, count in by_source %}
+            <tr><td>{{ src | truncate(90) }}</td><td>{{ count }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="muted">Нет данных</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel">
+    <h2>Топ авторов</h2>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Автор</th><th>Публикаций</th></tr></thead>
+            <tbody>
+            {% for author, count in top_authors %}
+            <tr>
+                <td><a href="{{ url_for('authors.author_detail', author_id=author.id) }}">{{ author.full_name }}</a></td>
+                <td>{{ count }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="2" class="muted">Нет данных</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Дашборд — CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Дашборд</h1>
+
+<div class="cards">
+    <div class="card">
+        <div class="card-value">{{ total_pubs }}</div>
+        <div class="card-label">Публикаций в базе</div>
+    </div>
+    <div class="card">
+        <div class="card-value">{{ total_authors }}</div>
+        <div class="card-label">Авторов</div>
+    </div>
+    <div class="card">
+        <div class="card-value">{{ total_citations }}</div>
+        <div class="card-label">Цитирований</div>
+    </div>
+    <div class="card">
+        <div class="card-value">{{ oa_count }}</div>
+        <div class="card-label">Открытый доступ</div>
+    </div>
+</div>
+
+{% if years %}
+<section class="panel">
+    <h2>Публикации по годам</h2>
+    {% set max_count = years | map(attribute=1) | max %}
+    <div class="chart">
+        {% for year, count in years %}
+        <div class="chart-row">
+            <a class="chart-label" href="{{ url_for('publications.list_publications', year=year) }}">{{ year }}</a>
+            <div class="chart-bar-track">
+                <a class="chart-bar" style="width: {{ (count / max_count * 100) | round(1) }}%"
+                   href="{{ url_for('publications.list_publications', year=year) }}"></a>
+            </div>
+            <span class="chart-count">{{ count }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if top_cited %}
+<section class="panel">
+    <h2>Самые цитируемые публикации</h2>
+    <ol class="top-list">
+        {% for pub in top_cited %}
+        <li>
+            <a href="{{ url_for('publications.list_publications', q=pub.doi or pub.title[:30]) }}">{{ pub.title }}</a>
+            <span class="muted">{{ pub.year or '—' }} · {{ pub.cited_by_count }} цит.</span>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}
+
+{% if total_pubs == 0 %}
+<section class="panel empty-state">
+    <h2>База пока пуста</h2>
+    <p>Начните с импорта публикаций БНТУ из OpenAlex — он работает без API-ключа.</p>
+    <a class="btn btn-primary" href="{{ url_for('importers.index') }}">Перейти к импорту данных</a>
+</section>
+{% endif %}
+{% endblock %}
