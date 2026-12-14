@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ author.full_name }} — CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>{{ author.full_name }}</h1>
+
+<div class="panel profile">
+    <div class="profile-row"><span class="profile-label">Организация</span><span>{{ author.affiliation or '—' }}</span></div>
+    <div class="profile-row">
+        <span class="profile-label">Идентификаторы</span>
+        <span>
+            {% if author.orcid %}<a href="https://orcid.org/{{ author.orcid }}" target="_blank" rel="noopener">ORCID: {{ author.orcid }}</a> · {% endif %}
+            {% if author.openalex_id %}OpenAlex: {{ author.openalex_id }} · {% endif %}
+            {% if author.scopus_id %}Scopus: {{ author.scopus_id }}{% endif %}
+            {% if not (author.orcid or author.openalex_id or author.scopus_id) %}—{% endif %}
+        </span>
+    </div>
+    <div class="profile-row"><span class="profile-label">Индекс Хирша (Scopus)</span><span>{{ author.h_index_scopus if author.h_index_scopus is not none else '—' }}</span></div>
+    <div class="profile-row"><span class="profile-label">Всего публикаций</span><span>{{ author.publications_count }}</span></div>
+</div>
+
+<section class="panel">
+    <h2>Публикации</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Год</th><th>Название</th><th>Издание</th><th>Цит.</th></tr>
+            </thead>
+            <tbody>
+            {% for pub in publications %}
+            <tr>
+                <td>{{ pub.year or '—' }}</td>
+                <td>
+                    {{ pub.title }}
+                    {% if pub.doi %}<a class="doi" href="https://doi.org/{{ pub.doi }}" target="_blank" rel="noopener">DOI</a>{% endif %}
+                </td>
+                <td>{{ pub.source_name | truncate(45) if pub.source_name else '—' }}</td>
+                <td>{{ pub.cited_by_count }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="muted">Публикаций нет</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

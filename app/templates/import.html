@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Импорт данных — CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Импорт данных</h1>
+
+<div class="import-grid">
+    <section class="panel">
+        <h2>OpenAlex <span class="badge badge-green">без API-ключа</span></h2>
+        <p class="muted">Полная выгрузка публикаций организации. ID БНТУ в OpenAlex: <code>I45812101</code>.</p>
+        <form method="post" action="{{ url_for('importers.import_openalex') }}">
+            <label>ID организации</label>
+            <input type="text" name="institution_id" value="I45812101" required>
+            <div class="row-2">
+                <div>
+                    <label>Год с</label>
+                    <input type="number" name="year_from" min="1900" max="2100" placeholder="напр. 2015">
+                </div>
+                <div>
+                    <label>Год по</label>
+                    <input type="number" name="year_to" min="1900" max="2100" placeholder="напр. 2025">
+                </div>
+            </div>
+            <label>E-mail (вежливый пул, ускоряет API)</label>
+            <input type="email" name="mailto" placeholder="науч.секретарь@bntu.by">
+            <button type="submit" class="btn btn-primary">Импортировать</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Scopus <span class="badge badge-blue">нужен API-ключ</span></h2>
+        <p class="muted">Ключ задаётся в файле <code>.env</code> (SCOPUS_API_KEY). Укажите ID организации в Scopus или её точное название. Связь с авторами появляется при импорте из OpenAlex (сопоставление по DOI).</p>
+        <form method="post" action="{{ url_for('importers.import_scopus') }}">
+            <label>ID или название организации (AFFIL)</label>
+            <input type="text" name="affil" placeholder="напр. 60071488 или Belarusian National Technical University">
+            <div class="row-2">
+                <div>
+                    <label>Год с</label>
+                    <input type="number" name="year_from" min="1900" max="2100">
+                </div>
+                <div>
+                    <label>Год по</label>
+                    <input type="number" name="year_to" min="1900" max="2100">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Импортировать</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>РИНЦ / eLibrary <span class="badge badge-orange">CSV или XLSX</span></h2>
+        <p class="muted">У eLibrary нет открытого REST API. Выгрузите список публикаций в личном кабинете (Наука → Публикации → Экспорт) и загрузите файл сюда.</p>
+        <form method="post" action="{{ url_for('importers.import_elibrary') }}" enctype="multipart/form-data">
+            <label>Файл выгрузки</label>
+            <input type="file" name="file" accept=".csv,.xlsx,.xls" required>
+            <button type="submit" class="btn btn-primary">Загрузить</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Web of Science <span class="badge badge-gray">в разработке</span></h2>
+        <p class="muted">Требуется подписка на InCites / WoS Lite API. Модуль подключим, когда у лаборатории будет доступ.</p>
+    </section>
+</div>
+
+<section class="panel">
+    <h2>История импортов</h2>
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr><th>Источник</th><th>Параметры</th><th>Статус</th><th>Добавлено</th><th>Обновлено</th><th>Начало</th><th>Ошибка</th></tr>
+            </thead>
+            <tbody>
+            {% for run in runs %}
+            <tr>
+                <td>{{ run.source }}</td>
+                <td>{{ run.params or '—' }}</td>
+                <td>
+                    <span class="badge {% if run.status == 'ok' %}badge-green{% elif run.status == 'error' %}badge-red{% else %}badge-gray{% endif %}">
+                        {{ run.status }}
+                    </span>
+                </td>
+                <td>{{ run.created_count }}</td>
+                <td>{{ run.updated_count }}</td>
+                <td>{{ run.started_at.strftime('%d.%m.%Y %H:%M') if run.started_at else '—' }}</td>
+                <td class="muted">{{ run.error_message | truncate(60) if run.error_message else '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="muted">Импортов ещё не было</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

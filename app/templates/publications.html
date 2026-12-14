@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Публикации — CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Публикации</h1>
+
+<form method="get" class="filters panel">
+    <input type="text" name="q" placeholder="Поиск по названию или DOI" value="{{ search }}">
+    <select name="year">
+        <option value="">Все годы</option>
+        {% for y in years %}
+        <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+    </select>
+    <select name="type">
+        <option value="">Все типы</option>
+        {% for t in types %}
+        <option value="{{ t }}" {% if pub_type == t %}selected{% endif %}>{{ t }}</option>
+        {% endfor %}
+    </select>
+    <select name="source">
+        <option value="">Все издания</option>
+        {% for s in sources %}
+        <option value="{{ s }}" {% if source == s %}selected{% endif %}>{{ s | truncate(50) }}</option>
+        {% endfor %}
+    </select>
+    <select name="sort">
+        <option value="year_desc" {% if sort == 'year_desc' %}selected{% endif %}>Сначала новые</option>
+        <option value="year_asc" {% if sort == 'year_asc' %}selected{% endif %}>Сначала старые</option>
+        <option value="cited_desc" {% if sort == 'cited_desc' %}selected{% endif %}>По цитированиям</option>
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>По названию</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Применить</button>
+    <a class="btn" href="{{ url_for('publications.list_publications') }}">Сброс</a>
+</form>
+
+<div class="table-wrap panel">
+    <table>
+        <thead>
+        <tr>
+            <th>Год</th>
+            <th>Название</th>
+            <th>Авторы</th>
+            <th>Издание</th>
+            <th>Тип</th>
+            <th>Цит.</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for pub in pagination.items %}
+        <tr>
+            <td>{{ pub.year or '—' }}</td>
+            <td class="pub-title">
+                {{ pub.title }}
+                {% if pub.doi %}
+                <a class="doi" href="https://doi.org/{{ pub.doi }}" target="_blank" rel="noopener">DOI</a>
+                {% endif %}
+            </td>
+            <td>{{ pub.authors | map(attribute='full_name') | join(', ') | truncate(80) }}</td>
+            <td>{{ pub.source_name | truncate(45) if pub.source_name else '—' }}</td>
+            <td><span class="badge">{{ pub.pub_type or '—' }}</span></td>
+            <td>{{ pub.cited_by_count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="muted">Ничего не найдено</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% include "_pagination.html" %}
+{% endblock %}
