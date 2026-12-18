@@ -1,7 +1,8 @@
 from flask import Blueprint, render_template
 
 from .. import db
-from ..models import Author, Publication
+from ..models import Author, Publication, PublicationSourceRecord
+from ..services.sync import SOURCE_ID_FIELDS
 
 main_bp = Blueprint("main", __name__)
 
@@ -29,6 +30,16 @@ def index():
         db.func.coalesce(db.func.sum(Publication.cited_by_count), 0)
     ).scalar()
     oa_count = Publication.query.filter(Publication.open_access.is_(True)).count()
+
+    source_counts = dict(
+        db.session.query(
+            PublicationSourceRecord.source,
+            db.func.count(db.func.distinct(PublicationSourceRecord.publication_id)),
+        )
+        .group_by(PublicationSourceRecord.source)
+        .all()
+    )
+
     return render_template(
         "index.html",
         total_pubs=total_pubs,
@@ -37,4 +48,5 @@ def index():
         oa_count=oa_count,
         years=years,
         top_cited=top_cited,
+        source_counts=source_counts,
     )

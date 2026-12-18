@@ -29,29 +29,46 @@ def main():
     with app.app_context():
         from config import Config
 
+        if args.year_from and args.year_to and args.year_from > args.year_to:
+            parser.error("--from не может быть больше --to")
+
         if args.source == "openalex":
             institution_id = args.institution or Config.OPENALEX_INSTITUTION_ID
-            info = openalex.get_institution(institution_id)
-            works = map(
-                openalex.normalize_work,
-                openalex.iter_works(
+            api_key = Config.OPENALEX_API_KEY or None
+            info = openalex.get_institution(institution_id, api_key=api_key)
+            works = (
+                openalex.normalize_work(work)
+                for work in openalex.iter_works(
                     info["id"],
                     year_from=args.year_from,
                     year_to=args.year_to,
-                    mailto=Config.OPENALEX_MAILTO or None,
-                    api_key=Config.OPENALEX_API_KEY or None,
-                ),
+                    api_key=api_key,
+                )
             )
-            created, updated = run_import("OpenAlex", f"institution={institution_id}", works)
-            print(f"OpenAlex ({info['display_name']}): добавлено {created}, обновлено {updated}")
+            created, updated = run_import(
+                "OpenAlex",
+                f"institution={institution_id}",
+                works,
+            )
+            print(
+                f"OpenAlex ({info['display_name']}): "
+                f"добавлено {created}, обновлено {updated}"
+            )
         else:
-            affil = args.affil or Config.SCOPUS_AFFIL_QUERY or Config.SCOPUS_AFFIL_ID
+            affil = args.affil or Config.SCOPUS_AFFIL_ID or Config.SCOPUS_AFFIL_QUERY
             if not affil:
-                sys.exit("Укажите --affil или SCOPUS_AFFIL_QUERY в .env")
+                parser.error("Укажите --affil или SCOPUS_AFFIL_ID/SCOPUS_AFFIL_QUERY в .env")
             works = scopus.search_works(
-                affil, Config, year_from=args.year_from, year_to=args.year_to
+                affil,
+                Config,
+                year_from=args.year_from,
+                year_to=args.year_to,
             )
-            created, updated = run_import("Scopus", f"affil={affil}", works)
+            created, updated = run_import(
+                "Scopus",
+                f"affil={affil}",
+                works,
+            )
             print(f"Scopus: добавлено {created}, обновлено {updated}")
 
 

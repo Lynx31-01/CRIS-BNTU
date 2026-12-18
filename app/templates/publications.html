@@ -42,7 +42,7 @@
             <th>Авторы</th>
             <th>Издание</th>
             <th>Тип</th>
-            <th>Цит.</th>
+            <th>Источники и цитирования</th>
         </tr>
         </thead>
         <tbody>
@@ -58,7 +58,16 @@
             <td>{{ pub.authors | map(attribute='full_name') | join(', ') | truncate(80) }}</td>
             <td>{{ pub.source_name | truncate(45) if pub.source_name else '—' }}</td>
             <td><span class="badge">{{ pub.pub_type or '—' }}</span></td>
-            <td>{{ pub.cited_by_count }}</td>
+            <td>
+                {% for record in pub.source_records %}
+                    <span class="source-metric">
+                        <span class="badge">{{ {'elibrary': 'РИНЦ', 'openalex': 'OpenAlex', 'scopus': 'Scopus', 'wos': 'WoS'}.get(record.source, record.source) }}</span>
+                        <span class="muted">{{ record.cited_by_count if record.cited_by_count is not none else 'нет метрики' }}</span>
+                    </span>
+                {% else %}
+                    <span class="muted">Источники не указаны</span>
+                {% endfor %}
+            </td>
         </tr>
         {% else %}
         <tr><td colspan="6" class="muted">Ничего не найдено</td></tr>
