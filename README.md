@@ -1,138 +1,109 @@
-# CRIS БНТУ — Current Research Information System
+# CRIS БНТУ
 
-Система управления научной информацией для Лаборатории научных коммуникаций БНТУ:
-база публикаций и авторов с веб-интерфейсом и выгрузкой данных из OpenAlex, Scopus
-и РИНЦ (eLibrary).
+Локальная **Current Research Information System** для учёта научных публикаций, авторов и библиометрических показателей БНТУ.
 
-## Стек
+Проект предназначен для запуска на Windows-ПК с локальным PostgreSQL. Веб-интерфейс работает в браузере на этом же компьютере.
 
-- **Backend:** Python 3.12+, Flask, Flask-SQLAlchemy (SQLite по умолчанию;
-  облачный PostgreSQL Supabase — через `DATABASE_URL`, см. [docs/SUPABASE.md](docs/SUPABASE.md))
-- **Frontend:** Jinja2-шаблоны, чистый HTML/CSS (без внешних CDN — работает в закрытом контуре)
-- **Импорт:** OpenAlex (REST, без ключа), Scopus (Elsevier REST API, по ключу), РИНЦ (CSV/XLSX из eLibrary)
+## Технологии
 
-## Быстрый старт
+- Python 3.12+
+- Flask + Jinja2: сервер и интерфейс
+- SQLAlchemy: работа с данными
+- PostgreSQL: основная база
+- Flask-Migrate / Alembic: версии схемы базы
+- HTML/CSS: интерфейс без внешних CDN
 
-```bash
-cd cris-bntu
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env             # при необходимости заполните ключи
-python run.py
-```
+SQLite остаётся только удобным вариантом для изолированных тестов. Для рабочей установки используйте PostgreSQL.
 
-Открыть http://127.0.0.1:5000
+## Возможности источников
 
-## Источники данных
+| Источник | Способ получения данных | Статус |
+|---|---|---|
+| OpenAlex | REST API | Реализован |
+| Scopus | Elsevier Scopus Search API | Реализован, требуется действующий API-доступ |
+| РИНЦ / eLibrary | Ручная выгрузка CSV или XLSX | Реализован |
+| Web of Science | WoS Starter API | Следующий этап, необходим API-ключ и проверка доступа |
 
-### OpenAlex (работает сразу)
-Без API-ключа. На странице «Импорт данных» задайте ID организации
-(БНТУ — `I45812101`), при желании диапазон лет и e-mail (вежливый пул API).
-Импорт идёт постранично по 200 записей. Для больших выгрузок можно получить
-бесплатный ключ на https://openalex.org/users/me и указать его в `.env`
-(`OPENALEX_API_KEY`), чтобы поднять лимиты запросов.
+**OpenAlex.** ID организации БНТУ по умолчанию: I45812101. Для полноценной выгрузки нужен бесплатный API-ключ OpenAlex в OPENALEX_API_KEY: он даёт дневной бюджет запросов и включает cursor pagination. Без ключа API подходит только для пробных запросов с существенно меньшим лимитом. Ключ можно получить на https://openalex.org/.
 
-### Scopus
-Получите ключ на https://dev.elsevier.com и укажите в `.env`:
+**Scopus.** Получите API-ключ через портал Elsevier Developer Portal: https://dev.elsevier.com/. В локальном .env задайте SCOPUS_API_KEY и при наличии институционального токена — SCOPUS_INST_TOKEN. Для поиска задайте Scopus Affiliation ID БНТУ (SCOPUS_AFFIL_ID) или поисковую строку (SCOPUS_AFFIL_QUERY). Глубокая cursor pagination зависит от прав вашей подписки Scopus; при отсутствии cursor API используется обычная пагинация.
 
-```
-SCOPUS_API_KEY=...
-SCOPUS_INST_TOKEN=...   # опционально, для институционального доступа
-```
+**РИНЦ / eLibrary.** Система не использует закрытые или неофициальные способы авторизации в eLibrary. Экспортируйте разрешённую вам выгрузку в CSV или XLSX и загрузите её через страницу «Импорт данных». Старый формат XLS не поддерживается.
 
-ID организации (AFFIL_ID) БНТУ можно найти через Scopus affiliation search
-(например, запросом `AFFIL(Belarusian National Technical University)`).
-Импортёр ходит в REST API `content/search/scopus`; pybliometrics не обязателен,
-но используется те же ключи и те же таблицы базы.
+**Web of Science.** Старый WoS Lite API заменён Starter API. Возможности, лимиты и доступность полей зависят от плана Clarivate. Подключение следует делать после получения ключа и проверки, какие данные разрешены для вашей организации. Документация: https://developer.clarivate.com/apis/wos-starter.
 
-### РИНЦ / eLibrary
-У eLibrary нет открытого REST API, поэтому импорт выполняется из файловой выгрузки:
-в eLibrary откройте «Мои публикации» → экспорт в CSV/XLSX и загрузите файл на
-странице импорта. Колонки распознаются гибко (Название/Title, Год, DOI, Издание, Авторы…).
+## Быстрый запуск в Windows
 
-### Web of Science
-Заготовка на странице импорта. Подключение возможно через WoS Lite API
-(требуется подписка InCites) — когда у лаборатории появится доступ.
+Полная инструкция по локальному PostgreSQL — docs/DEPLOY_WINDOWS.md.
 
-## Структура
+    git clone https://github.com/Lynx31-01/CRIS-BNTU.git
+    cd CRIS-BNTU
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    Copy-Item .env.example .env
+    # Отредактируйте .env
+    python -m flask --app run:app db upgrade
+    waitress-serve --host 127.0.0.1 --port 8000 run:app
 
-```
-cris-bntu/
-├── run.py                  # точка входа
-├── config.py               # конфигурация (env-переменные)
-├── app/
-│   ├── models.py           # Author, Publication, ImportRun (SQLAlchemy)
-│   ├── routes/             # main, authors, publications, importers, reports
-│   ├── services/           # openalex, scopus, elibrary, sync (общий upsert)
-│   └── templates/          # Jinja2-шаблоны интерфейса
-├── scripts/                # вспомогательные скрипты
-└── tests/                  # smoke-тесты
-```
+Откройте http://127.0.0.1:8000.
 
-## Отчёты
+## Структура проекта
 
-- Дашборд: публикации по годам, топ цитируемых, счётчики
-- Отчёты: разрезы по годам/типам/изданиям, топ авторов
-- CSV-выгрузки: `/reports/publications.csv` и `/reports/authors.csv` (Excel-совместимые, UTF-8 BOM, разделитель `;`)
+    CRIS-BNTU/
+    ├── app/
+    │   ├── routes/       # страницы и действия интерфейса
+    │   ├── services/     # API-адаптеры и общий механизм синхронизации
+    │   ├── templates/    # HTML-шаблоны
+    │   ├── static/       # CSS
+    │   ├── models.py     # модели и связи базы
+    │   └── __init__.py   # создание Flask-приложения
+    ├── migrations/       # история изменений PostgreSQL-схемы
+    ├── scripts/          # командные импортеры
+    ├── tests/            # автоматические тесты
+    ├── config.py         # настройки из .env
+    ├── run.py            # точка входа
+    └── requirements.txt  # зависимости Python
 
-## Тесты
+Мы сохраняем отдельные API-адаптеры, потому что форматы и правила доступа у баз отличаются. При этом все адаптеры передают записи в общий механизм нормализации и сохранения.
 
-```bash
-pip install pytest
-pytest tests/ -v
-```
+## Как хранятся данные
 
-## Развёртывание для сотрудников лаборатории
+- publications — единая запись публикации.
+- authors — авторы.
+- author_publication — связь публикаций с авторами и порядок авторов.
+- publication_source_records — идентификаторы и метрики конкретных источников (Scopus, OpenAlex, РИНЦ и WoS).
+- import_runs — история импорта, счётчики и ошибки.
 
-Приложение — обычный веб-сайт: Flask работает на сервере и сам отдаёт HTML,
-пользователям нужен только браузер и ссылка.
+Сопоставление разных баз в первую очередь выполняется по нормализованному DOI, затем по внешним идентификаторам. Счётчики цитирования разных платформ сохраняются раздельно. Общее поле цитирований в старой таблице — максимум из известных источников, а не сумма несовместимых показателей.
 
-### Вариант 1 — Docker (рекомендуется)
+Совпадение DOI — сильный, но не абсолютный критерий: записи без DOI и работы с ошибочными DOI всё ещё требуют ручной проверки. Для авторов ORCID и внешние ID помогают объединению, но одного совпадения ФИО недостаточно для автоматического слияния.
 
-На сервере (вузовском или VPS) с Docker:
+## Команды
 
-```bash
-git clone https://github.com/Lynx31-01/CRIS-BNTU.git && cd CRIS-BNTU
-cp .env.example .env    # вписать SCOPUS_API_KEY, SECRET_KEY, POSTGRES_PASSWORD
-docker compose up -d --build
-```
+Проверка соединения с БД: откройте http://127.0.0.1:8000/health.
 
-Приложение с PostgreSQL поднимется на `127.0.0.1:8000` сервера.
+Тесты:
 
-### Вариант 2 — без Docker (systemd)
+    pytest -q
 
-```bash
-sudo cp deploy/cris-bntu.service.example /etc/systemd/system/cris-bntu.service
-sudo systemctl enable --now cris-bntu
-```
+Импорт из командной строки:
 
-### Домен и HTTPS
+    python scripts/import_cli.py openalex --from 2015 --to 2026
+    python scripts/import_cli.py scopus --from 2015 --to 2026
 
-1. A-запись домена (например `cris.bntu.by`) → IP сервера.
-2. nginx как reverse-proxy: `sudo cp deploy/nginx.conf.example /etc/nginx/sites-available/cris && sudo ln -s /etc/nginx/sites-available/cris /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx`
-3. Сертификат: `sudo certbot --nginx -d cris.bntu.by`
+Перед большим импортом проверьте небольшой диапазон лет и сохраните резервную копию базы.
 
-### Полные импорты (cron)
+## Безопасность
 
-Загрузку всех публикаций за годы лучше запускать по расписанию, а не из
-веб-формы (запрос может идти долго):
+- Не добавляйте .env в Git и не публикуйте API-ключи, пароли или резервные копии.
+- Если ключ Scopus уже попадал в переписку или публичный репозиторий, отзовите его и выпустите новый.
+- Приложение по умолчанию принимает запросы только с локального компьютера. Не открывайте порт наружу и не включайте удалённый доступ до появления авторизации, ролей, проверки прав и HTTPS.
+- Регулярно делайте резервные копии PostgreSQL.
 
-```bash
-python scripts/import_cli.py openalex --from 2015 --to 2025
-python scripts/import_cli.py scopus --from 2015 --to 2025
-```
+## Что ещё предстоит
 
-Пример cron (еженедельно, только OpenAlex):
-
-```
-0 3 * * 1 cd /opt/cris && .venv/bin/python scripts/import_cli.py openalex --from 2000
-```
-
-## Планы развития
-
-- PostgreSQL + полнотекстовый поиск
-- Web of Science (WoS Lite API)
-- Дедупликация авторов (объединение профилей из разных источников)
-- Роли пользователей и журнал изменений
-- Экспорт отчётных форм (форма 1-наука и т.п.)
+1. Роли пользователей, авторизация и аудит ручных изменений.
+2. Отдельный экран проверки/слияния дубликатов публикаций и авторов.
+3. Адаптер WoS Starter API после подтверждения доступа.
+4. Библиометрические отчёты и формы, согласованные с требованиями БНТУ.

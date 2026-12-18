@@ -6,7 +6,7 @@
 <div class="cards">
     <div class="card">
         <div class="card-value">{{ total_pubs }}</div>
-        <div class="card-label">Публикаций в базе</div>
+        <div class="card-label">Уникальных публикаций</div>
     </div>
     <div class="card">
         <div class="card-value">{{ total_authors }}</div>
@@ -14,13 +14,26 @@
     </div>
     <div class="card">
         <div class="card-value">{{ total_citations }}</div>
-        <div class="card-label">Цитирований</div>
+        <div class="card-label">Сводное число цитирований*</div>
     </div>
     <div class="card">
         <div class="card-value">{{ oa_count }}</div>
-        <div class="card-label">Открытый доступ</div>
+        <div class="card-label">Публикаций в открытом доступе</div>
     </div>
 </div>
+
+<section class="panel">
+    <h2>Покрытие источниками</h2>
+    <div class="source-summary">
+        {% for key, label in [('openalex', 'OpenAlex'), ('scopus', 'Scopus'), ('elibrary', 'РИНЦ / eLibrary'), ('wos', 'Web of Science')] %}
+        <div class="source-summary-item">
+            <strong>{{ source_counts.get(key, 0) }}</strong>
+            <span>{{ label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="muted small-note">Число уникальных публикаций, для которых сохранены внешние записи соответствующего источника. *Сводная сумма использует максимальное число цитирований из подключённых источников для каждой публикации; метрики источников хранятся отдельно.</p>
+</section>
 
 {% if years %}
 <section class="panel">
@@ -48,7 +61,7 @@
         {% for pub in top_cited %}
         <li>
             <a href="{{ url_for('publications.list_publications', q=pub.doi or pub.title[:30]) }}">{{ pub.title }}</a>
-            <span class="muted">{{ pub.year or '—' }} · {{ pub.cited_by_count }} цит.</span>
+            <span class="muted">{{ pub.year or '—' }} · {{ pub.cited_by_count }} цит. (максимум по источникам)</span>
         </li>
         {% endfor %}
     </ol>
@@ -58,7 +71,7 @@
 {% if total_pubs == 0 %}
 <section class="panel empty-state">
     <h2>База пока пуста</h2>
-    <p>Начните с импорта публикаций БНТУ из OpenAlex — он работает без API-ключа.</p>
+    <p>Начните с импорта публикаций БНТУ из OpenAlex. Для выгрузки более 10 000 записей потребуется бесплатный API-ключ OpenAlex.</p>
     <a class="btn btn-primary" href="{{ url_for('importers.index') }}">Перейти к импорту данных</a>
 </section>
 {% endif %}

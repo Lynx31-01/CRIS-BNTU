@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from sqlalchemy import UniqueConstraint
 from flask_sqlalchemy import SQLAlchemy
 
 db = SQLAlchemy()
@@ -62,6 +63,43 @@ class Publication(db.Model):
         back_populates="publications",
         order_by=author_publication.c.author_position,
     )
+    source_records = db.relationship(
+        "PublicationSourceRecord",
+        back_populates="publication",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+
+class PublicationSourceRecord(db.Model):
+    """Source-specific identifiers and metrics for one canonical publication."""
+
+    __tablename__ = "publication_source_records"
+    __table_args__ = (
+        UniqueConstraint("source", "external_id", name="uq_publication_source_external_id"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    publication_id = db.Column(
+        db.Integer,
+        db.ForeignKey("publications.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source = db.Column(db.String(30), nullable=False, index=True)
+    external_id = db.Column(db.String(255), nullable=False)
+    identifier_type = db.Column(db.String(30), nullable=False, default="source_id")
+    cited_by_count = db.Column(db.Integer)
+    source_url = db.Column(db.String(1000))
+    raw_data = db.Column(db.JSON)
+    first_seen_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
+    last_seen_at = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+    publication = db.relationship("Publication", back_populates="source_records")
 
 
 class ImportRun(db.Model):

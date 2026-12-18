@@ -1,111 +1,184 @@
-# Развёртывание CRIS БНТУ на Windows-ПК (Supabase + waitress + Caddy)
+# Локальный запуск CRIS БНТУ на Windows + PostgreSQL
 
-Инструкция для сервера «на своём ПК» под Windows 10/11.
+Эта инструкция рассчитана на один ПК: PostgreSQL установлен на компьютере, Flask-приложение запускается на нём же, а интерфейс открывается по адресу http://127.0.0.1:8000.
 
-## 1. База данных — Supabase (ничего устанавливать не нужно)
+> В CRIS пока нет полноценной авторизации и ролей. Поэтому приложение намеренно ограничено локальным компьютером. Не пробрасывайте порт на роутере и не включайте удалённый доступ до реализации аутентификации, авторизации и HTTPS.
 
-Создайте проект на https://supabase.com и получите строку подключения
-по инструкции [docs/SUPABASE.md](SUPABASE.md). В итоге в `.env` проекта
-появится `DATABASE_URL=postgresql+psycopg://...` — локальный SQL не требуется.
+## 1. Убедиться, что PostgreSQL запущен
 
-## 2. Проект на сервере
+1. Нажмите Win + R, введите services.msc.
+2. Найдите службу PostgreSQL (имя обычно содержит версию, например postgresql-x64-16).
+3. Состояние должно быть «Выполняется». Если служба остановлена — запустите её.
+4. Откройте pgAdmin 4 и подключитесь к локальному серверу:
+   - Host: 127.0.0.1
+   - Port: 5432
+   - Maintenance database: postgres
+   - Username: пользователь, созданный при установке PostgreSQL (часто postgres).
 
-1. Установите свежий [Python](https://www.python.org/downloads/) (3.12 или
-   новее, подойдёт и 3.15; галочка **Add python.exe to PATH**) и
-   [Git](https://git-scm.com/download/win).
-2. В PowerShell:
+Если pgAdmin не установлен, установите его вместе с PostgreSQL или используйте psql.
 
-```powershell
-cd C:\
-git clone https://github.com/Lynx31-01/CRIS-BNTU.git
-cd CRIS-BNTU
-python -m venv .venv
-.\.venv\Scripts\activate
-pip install -r requirements.txt
-```
+## 2. Создать отдельного пользователя и базу CRIS
 
-## 3. Конфигурация
+В pgAdmin откройте Query Tool на базе postgres и выполните:
 
-Создайте файл `.env` в корне проекта:
+    CREATE ROLE cris LOGIN PASSWORD 'ЗАМЕНИТЕ_НА_СВОЙ_СЛОЖНЫЙ_ПАРОЛЬ';
 
-```
-DATABASE_URL=postgresql+psycopg://postgres.<id_проекта>:ВАШ_ПАРОЛЬ@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require
-SECRET_KEY=длинная_случайная_строка
-OPENALEX_INSTITUTION_ID=I45812101
-OPENALEX_MAILTO=ваш.email@bntu.by
-SCOPUS_API_KEY=ваш_ключ_scopus
-SCOPUS_AFFIL_QUERY=Belarusian National Technical University
-```
+Затем в отдельном Query Tool на базе postgres выполните:
 
-`DATABASE_URL` берётся из Supabase (docs/SUPABASE.md). Случайный SECRET_KEY
-можно сгенерировать так:
-`python -c "import secrets; print(secrets.token_hex(32))"`
+    CREATE DATABASE cris OWNER cris ENCODING 'UTF8';
 
-## 4. Первый запуск и проверка
+Команду CREATE DATABASE выполняйте отдельно, не внутри транзакции. Если роль или база уже существуют, не создавайте дубликаты: проверьте их в pgAdmin и используйте существующие объекты.
 
-```powershell
-waitress-serve --host 0.0.0.0 --port 8000 run:app
-```
+Проверьте подключение новой роли:
+- Host: 127.0.0.1
+- Port: 5432
+- Maintenance database: cris
+- Username: cris
+- Password: пароль, установленный выше.
 
-Откройте в браузере `http://127.0.0.1:8000` — должен появиться дашборд
-(пока пустой). Таблицы в PostgreSQL создадутся автоматически при первом старте.
+## 3. Скачать проект и установить Python-зависимости
 
-## 5. Наполнение базы
+Установите Python 3.12 или новее и Git. В PowerShell выполните:
 
-В другом окне PowerShell (с активированным venv):
+    cd C:\
+    git clone https://github.com/Lynx31-01/CRIS-BNTU.git
+    cd CRIS-BNTU
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install --upgrade pip
+    pip install -r requirements.txt
 
-```powershell
-python scripts/import_cli.py openalex --from 2000
-python scripts/import_cli.py scopus --from 2000
-```
+Если PowerShell запрещает запуск Activate.ps1, разрешите его только в текущем окне:
 
-Первый импорт полной истории (~9-10 тыс. работ) займёт 15-30 минут,
-прогресс виден на странице «Импорт данных» после завершения.
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    .\.venv\Scripts\Activate.ps1
 
-## 6. Доступ сотрудников: порт, роутер, домен, HTTPS
+После закрытия окна PowerShell это разрешение сбросится.
 
-1. **Файрвол Windows**: Правило для входящих подключений → порт TCP 8000
-   (или 80/443, если используете Caddy из этого раздела).
-2. **Роутер**: пробросьте внешний порт (80/443) на IP вашего ПК, порт 8000.
-   Если IP у провайдера динамический — настройте DDNS (у многих роутеров
-   есть встроенный, например No-IP/DuckDNS).
-3. **Домен**: A-запись домена → ваш внешний IP.
-4. **HTTPS (обязательно)**: проще всего [Caddy](https://caddyserver.com/download) —
-   один exe-файл, сертификаты Let's Encrypt получает сам. Файл `Caddyfile`:
+## 4. Настроить .env
 
-```
-cris.ваш-домен.by {
-    reverse_proxy 127.0.0.1:8000
-}
-```
+Скопируйте шаблон:
 
-Запуск: `caddy run` в папке с Caddyfile.
+    Copy-Item .env.example .env
 
-## 7. Автозапуск и бэкапы
+Откройте файл .env в редакторе и заполните минимум:
 
-**Автозапуск** — Планировщик заданий Windows: триггер «При запуске системы»,
-действие — запуск `run_server.bat`:
+    DATABASE_URL=postgresql+psycopg://cris:ВАШ_ПАРОЛЬ@127.0.0.1:5432/cris
+    SECRET_KEY=ДЛИННАЯ_СЛУЧАЙНАЯ_СТРОКА
+    CRIS_ALLOW_REMOTE_ACCESS=false
 
-```bat
-cd /d C:\CRIS-BNTU
-call .venv\Scripts\activate
-waitress-serve --host 0.0.0.0 --port 8000 run:app
-```
+    OPENALEX_INSTITUTION_ID=I45812101
+        OPENALEX_API_KEY=
 
-(галочка «Выполнять вне зависимости от входа пользователя»).
+    SCOPUS_API_KEY=
+    SCOPUS_INST_TOKEN=
+    SCOPUS_AFFIL_ID=
+    SCOPUS_AFFIL_QUERY=Belarusian National Technical University
 
-**Бэкап базы** — Supabase хранит данные в облаке, но на бесплатном тарифе
-автоматических бэкапов нет, поэтому раз в неделю выгружайте CSV-отчёты
-из приложения (Отчёты → Скачать CSV) либо делайте дамп:
+Сгенерировать SECRET_KEY можно командой:
 
-```powershell
-pg_dump "postgresql://postgres.<id_проекта>:ВАШ_ПАРОЛЬ@aws-0-eu-central-1.pooler.supabase.com:5432/postgres" -F c -f cris_backup.dump
-```
+    python -c "import secrets; print(secrets.token_hex(32))"
 
-## 8. Безопасность
+Скопируйте результат в .env. Если пароль PostgreSQL содержит символы @, :, /, #, ? или %, их нужно URL-кодировать в DATABASE_URL; проще для первого локального запуска задать длинный пароль из букв и цифр.
 
-- Пароль БД Supabase — длинный и уникальный; он живёт только в `.env`.
-- `.env` не публикуется в git (уже в `.gitignore`).
-- ПК-сервер должен иметь обновляемую систему; в идеале — отдельная учётка
-  Windows без прав администратора для сервера.
-- Когда добавим авторизацию в приложение, включите её до публичного доступа.
+Ключи Scopus и OpenAlex можно добавить позднее. Не вставляйте их в исходники Python, README, Issues или коммиты Git.
+
+## 5. Создать структуру базы через миграции
+
+**Новая пустая база:**
+
+    python -m flask --app run:app db upgrade
+
+Убедитесь, что команда завершилась без ошибок. В pgAdmin в базе cris появятся таблицы authors, publications, author_publication, import_runs, publication_source_records и служебная таблица alembic_version.
+
+**Важное отличие для существующей базы из старой версии CRIS:** если в PostgreSQL уже есть таблицы authors, publications, author_publication, import_runs, не запускайте db upgrade сразу. Сначала сделайте резервную копию. Затем отметьте старую структуру как базовую версию и примените новую миграцию:
+
+    python -m flask --app run:app db stamp 0001_initial
+    python -m flask --app run:app db upgrade
+
+Команда stamp не переносит и не меняет данные — она только сообщает Alembic, что базовые таблицы уже существуют. Используйте её только если структура действительно соответствует старой модели CRIS. Если не уверены, сначала покажите структуру таблиц специалисту или создайте отдельную тестовую базу.
+
+## 6. Запустить приложение
+
+В активированном виртуальном окружении:
+
+    waitress-serve --host 127.0.0.1 --port 8000 run:app
+
+Откройте в браузере:
+- Интерфейс: http://127.0.0.1:8000
+- Проверка БД: http://127.0.0.1:8000/health
+
+На странице /health должен отображаться статус ok и database: connected.
+
+Остановить сервер можно сочетанием Ctrl + C в окне PowerShell.
+
+## 7. Проверить приложение до настоящего импорта
+
+В новом окне PowerShell перейдите в каталог проекта, активируйте окружение и выполните:
+
+    pytest -q
+
+Тесты используют временную SQLite-базу и тестовые записи. Это намеренно: автоматические проверки не должны менять рабочую базу PostgreSQL и не требуют обращения к Scopus или OpenAlex.
+
+Затем в pgAdmin откройте Query Tool на базе cris и проверьте количество записей:
+
+    SELECT COUNT(*) AS publications_count FROM publications;
+    SELECT COUNT(*) AS authors_count FROM authors;
+    SELECT COUNT(*) AS source_records_count FROM publication_source_records;
+    SELECT * FROM import_runs ORDER BY started_at DESC LIMIT 10;
+
+На пустой базе счётчики будут равны нулю — это нормально.
+
+## 8. Сделать первый импорт
+
+Сначала проверьте OpenAlex на небольшом диапазоне, например 2024–2025, через страницу «Импорт данных». После завершения:
+
+1. Откройте «Публикации» и проверьте названия, годы, DOI и авторов.
+2. Откройте «Авторы» и проверьте ORCID и внешние идентификаторы.
+3. В pgAdmin выполните:
+
+       SELECT source, COUNT(*) AS records
+       FROM publication_source_records
+       GROUP BY source
+       ORDER BY source;
+
+       SELECT source, cited_by_count, external_id, publication_id
+       FROM publication_source_records
+       ORDER BY id DESC
+       LIMIT 20;
+
+4. Повторите тот же импорт. Число мастер-записей не должно удвоиться.
+5. Затем подключите Scopus и импортируйте тот же период. Совпадающие DOI должны прикрепиться к тем же публикациям, а метрики Scopus должны появиться отдельными строками источника.
+
+Для OpenAlex полная выгрузка более первой страницы (до 100 записей) требует бесплатного API-ключа. Без ключа запросы доступны только для небольшой проверки. Scopus deep paging зависит от уровня доступа Elsevier.
+
+## 9. Резервная копия и восстановление
+
+Создайте папку для резервных копий вне Git-репозитория:
+
+    New-Item -ItemType Directory -Force C:\CRIS-backups
+
+Для резервной копии используйте PostgreSQL pg_dump. Если pg_dump не находится, добавьте папку bin вашей установки PostgreSQL в PATH или укажите полный путь к pg_dump.exe.
+
+    $env:PGPASSWORD = "ПАРОЛЬ_РОЛИ_CRIS"
+    pg_dump -h 127.0.0.1 -p 5432 -U cris -d cris -F c -f C:\CRIS-backups\cris_backup.dump
+    Remove-Item Env:PGPASSWORD
+
+Восстановление в пустую базу:
+
+    $env:PGPASSWORD = "ПАРОЛЬ_РОЛИ_CRIS"
+    pg_restore -h 127.0.0.1 -p 5432 -U cris -d cris --clean --if-exists C:\CRIS-backups\cris_backup.dump
+    Remove-Item Env:PGPASSWORD
+
+Не выполняйте восстановление поверх единственной рабочей базы без проверки копии и понимания последствий: --clean удаляет существующие объекты перед восстановлением.
+
+## 10. Что делать, если что-то не работает
+
+- **Connection refused / could not connect:** проверьте службу PostgreSQL, порт 5432, Host и строку DATABASE_URL.
+- **password authentication failed:** проверьте пароль и пользователя в pgAdmin; при необходимости сбросьте пароль роли cris.
+- **relation does not exist:** миграции не применены или были применены не к той базе; проверьте DATABASE_URL и выполните flask --app run:app db current.
+- **401 / 403 в Scopus:** ключ неактивен, не имеет прав на API или отсутствует требуемый институциональный токен.
+- **429:** превышена квота запросов; повторите позже и уменьшите частоту импорта.
+- **OpenAlex просит API key:** объём результатов превышает 10 000; добавьте бесплатный ключ в локальный .env.
+
+Пока не добавлены учётные записи и роли, используйте систему только локально на серверном ПК. Чтобы дать доступ коллегам по сети, сначала нужно разработать авторизацию и проверку прав, включить аудит действий и настроить HTTPS.

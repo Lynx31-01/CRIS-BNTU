@@ -179,3 +179,33 @@ code { background: #eef2f7; padding: 1px 6px; border-radius: 5px; font-size: .88
     .profile-label { flex-basis: 130px; }
     .chart-row { grid-template-columns: 50px 1fr 40px; }
 }
+
+
+/* Source coverage and provider-specific metrics */
+.source-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+}
+.source-summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    background: #fbfcfe;
+}
+.source-summary-item strong {
+    color: var(--primary);
+    font-size: 1.35rem;
+}
+.source-summary-item span { color: var(--muted); font-size: .88rem; }
+.small-note { margin: 12px 0 0; font-size: .82rem; }
+.source-metric {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 2px 6px 2px 0;
+    white-space: nowrap;
+}
