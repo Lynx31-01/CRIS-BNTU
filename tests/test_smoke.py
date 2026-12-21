@@ -173,7 +173,7 @@ def test_scopus_import_from_ui_uses_service_and_records_run(tmp_path, monkeypatc
     assert response.status_code == 200
     assert "Scopus: добавлено 1, обновлено 0".encode() in response.data
     assert calls[0]["headers"]["X-ELS-APIKey"] == "test-key"
-    assert calls[0]["params"]["query"] == "AFFIL(60033551)"
+    assert calls[0]["params"]["query"] == "AF-ID(60033551)"
 
     with client.application.app_context():
         assert Publication.query.filter_by(title="UI Scopus test publication").count() == 1
@@ -248,3 +248,16 @@ def test_scopus_headers_accept_flask_mapping_and_legacy_config():
     assert mapping_headers["X-ELS-InstToken"] == "mapping-token"
     assert legacy_headers["X-ELS-APIKey"] == "legacy-key"
     assert legacy_headers["X-ELS-InstToken"] == "legacy-token"
+
+
+
+def test_scopus_query_uses_afid_for_numeric_ids_and_affil_for_names():
+    from app.services.scopus import build_search_query
+
+    assert build_search_query("60033551") == "AF-ID(60033551)"
+    assert build_search_query(
+        "60033551", year_from=1900, year_to=2026
+    ) == "AF-ID(60033551) AND PUBYEAR > 1899 AND PUBYEAR < 2027"
+    assert build_search_query(
+        "Belarusian National Technical University"
+    ) == "AFFIL(Belarusian National Technical University)"
