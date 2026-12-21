@@ -93,8 +93,8 @@
                     <p class="source-subtitle">Elsevier · Search API</p>
                 </div>
             </div>
-            <span class="source-status {% if source_status.scopus.ready %}is-ready{% else %}is-check{% endif %}">
-                {% if source_status.scopus.ready %}Настроен{% else %}Проверьте .env{% endif %}
+            <span class="source-status {% if source_status.scopus.key_configured %}is-ready{% else %}is-check{% endif %}">
+                {% if source_status.scopus.ready %}Готов к запуску{% elif source_status.scopus.key_configured %}Ключ найден{% else %}Ключ не найден{% endif %}
             </span>
         </div>
 
