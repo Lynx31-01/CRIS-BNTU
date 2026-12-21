@@ -9,8 +9,20 @@ from app.services import openalex  # noqa: E402
 
 
 def make_client(tmp_path, monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
-    app = create_app()
+    class TestConfig:
+        SECRET_KEY = "cris-interface-tests"
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{tmp_path / 'test.db'}"
+        SQLALCHEMY_TRACK_MODIFICATIONS = False
+        TESTING = True
+        OPENALEX_INSTITUTION_ID = "I45812101"
+        OPENALEX_MAILTO = ""
+        OPENALEX_API_KEY = ""
+        SCOPUS_API_KEY = ""
+        SCOPUS_INST_TOKEN = ""
+        SCOPUS_AFFIL_ID = ""
+        SCOPUS_AFFIL_QUERY = ""
+
+    app = create_app(TestConfig)
     return app.test_client()
 
 
@@ -54,8 +66,8 @@ def test_openalex_normalize():
 def test_elibrary_import(tmp_path, monkeypatch):
     from app.services.sync import run_import
 
-    app = create_app()
-    client = app.test_client()
+    client = make_client(tmp_path, monkeypatch)
+    app = client.application
 
     def fake_iterator():
         yield {
@@ -112,9 +124,9 @@ def test_scopus_import_from_ui_uses_service_and_records_run(tmp_path, monkeypatc
     from app.models import ImportRun, Publication
     from app.routes import importers
 
-    monkeypatch.setenv("SCOPUS_API_KEY", "test-key")
-    monkeypatch.setenv("SCOPUS_AFFIL_ID", "60071488")
     client = make_client(tmp_path, monkeypatch)
+    client.application.config["SCOPUS_API_KEY"] = "test-key"
+    client.application.config["SCOPUS_AFFIL_ID"] = "60071488"
 
     monkeypatch.setattr(
         importers.scopus,
