@@ -27,10 +27,17 @@ def _source_status():
         },
         "scopus": {
             "ready": scopus_has_key and scopus_has_affiliation,
+            "key_configured": scopus_has_key,
+            "affiliation_configured": scopus_has_affiliation,
             "detail": (
-                "Ключ и аффилиация настроены"
+                "Ключ и аффилиация найдены в настройках."
                 if scopus_has_key and scopus_has_affiliation
-                else "Проверьте SCOPUS_API_KEY и SCOPUS_AFFIL_ID в .env"
+                else (
+                    "API-ключ найден. Укажите AF-ID в форме или добавьте "
+                    "SCOPUS_AFFIL_ID в .env."
+                    if scopus_has_key
+                    else "Flask не видит SCOPUS_API_KEY. Проверьте .env и перезапустите сервер."
+                )
             ),
         },
         "elibrary": {
