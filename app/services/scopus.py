@@ -19,12 +19,26 @@ class ScopusError(RuntimeError):
     pass
 
 
+def _config_value(config, name, default=None):
+    """Read a setting from either Flask's mapping or the legacy Config class."""
+    getter = getattr(config, "get", None)
+    if callable(getter):
+        return getter(name, default)
+    return getattr(config, name, default)
+
+
 def _headers(config):
-    if not config.SCOPUS_API_KEY:
+    api_key = _config_value(config, "SCOPUS_API_KEY")
+    if not api_key or not str(api_key).strip():
         raise ScopusError("Не задан SCOPUS_API_KEY (см. .env)")
-    headers = {"X-ELS-APIKey": config.SCOPUS_API_KEY, "Accept": "application/json"}
-    if config.SCOPUS_INST_TOKEN:
-        headers["X-ELS-InstToken"] = config.SCOPUS_INST_TOKEN
+
+    headers = {
+        "X-ELS-APIKey": str(api_key).strip(),
+        "Accept": "application/json",
+    }
+    inst_token = _config_value(config, "SCOPUS_INST_TOKEN")
+    if inst_token and str(inst_token).strip():
+        headers["X-ELS-InstToken"] = str(inst_token).strip()
     return headers
 
 
@@ -54,14 +68,31 @@ def get_author(author_id, config):
     }
 
 
-def search_works(affil, config, year_from=None, year_to=None):
-    query = f"AFFIL({affil})"
-    if year_from and year_to:
+def build_search_query(affil, year_from=None, year_to=None):
+    """Build a Scopus query using AF-ID for numeric affiliation identifiers."""
+    affiliation = str(affil or "").strip()
+    if not affiliation:
+        raise ScopusError("Не указан Scopus Affiliation ID или название организации")
+
+    # Scopus distinguishes an Affiliation ID (AF-ID) from affiliation text (AFFIL).
+    # AFFIL(60033551) searches for that number as text and usually returns no results.
+    if affiliation.isdigit():
+        query = f"AF-ID({affiliation})"
+    else:
+        query = f"AFFIL({affiliation})"
+
+    if year_from is not None and year_to is not None:
         query += f" AND PUBYEAR > {int(year_from) - 1} AND PUBYEAR < {int(year_to) + 1}"
-    elif year_from:
+    elif year_from is not None:
         query += f" AND PUBYEAR > {int(year_from) - 1}"
-    elif year_to:
+    elif year_to is not None:
         query += f" AND PUBYEAR < {int(year_to) + 1}"
+
+    return query
+
+
+def search_works(affil, config, year_from=None, year_to=None):
+    query = build_search_query(affil, year_from=year_from, year_to=year_to)
 
     start = 0
     while True:
