@@ -126,30 +126,54 @@ def test_scopus_import_from_ui_uses_service_and_records_run(tmp_path, monkeypatc
 
     client = make_client(tmp_path, monkeypatch)
     client.application.config["SCOPUS_API_KEY"] = "test-key"
-    client.application.config["SCOPUS_AFFIL_ID"] = "60071488"
+    client.application.config["SCOPUS_AFFIL_ID"] = "60033551"
 
-    monkeypatch.setattr(
-        importers.scopus,
-        "search_works",
-        lambda *args, **kwargs: iter(
-            [
+    payload = {
+        "search-results": {
+            "entry": [
                 {
-                    "scopus_id": "85123456789",
-                    "title": "UI Scopus test publication",
-                    "doi": "10.1000/ui-scopus-test",
-                    "year": 2024,
-                    "pub_type": "Статья",
-                    "cited_by_count": 3,
-                    "authors": [{"full_name": "Test Author", "scopus_id": "12345"}],
+                    "dc:identifier": "SCOPUS_ID:85123456789",
+                    "dc:title": "UI Scopus test publication",
+                    "prism:doi": "10.1000/ui-scopus-test",
+                    "prism:coverDate": "2024-01-01",
+                    "subtype": "ar",
+                    "citedby-count": "3",
+                    "openaccess": "1",
+                    "prism:publicationName": "Test Journal",
+                    "author": {
+                        "authid": "SCOPUS_ID:12345",
+                        "given-name": "Test",
+                        "surname": "Author",
+                    },
                 }
-            ]
-        ),
-    )
+            ],
+            "opensearch:totalResults": "1",
+        }
+    }
+
+    class FakeResponse:
+        status_code = 200
+
+        def json(self):
+            return payload
+
+        def raise_for_status(self):
+            return None
+
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append({"url": url, **kwargs})
+        return FakeResponse()
+
+    monkeypatch.setattr(importers.scopus.requests, "get", fake_get)
 
     response = client.post("/import/scopus", data={}, follow_redirects=True)
 
     assert response.status_code == 200
     assert "Scopus: добавлено 1, обновлено 0".encode() in response.data
+    assert calls[0]["headers"]["X-ELS-APIKey"] == "test-key"
+    assert calls[0]["params"]["query"] == "AFFIL(60033551)"
 
     with client.application.app_context():
         assert Publication.query.filter_by(title="UI Scopus test publication").count() == 1
@@ -206,3 +230,21 @@ def test_import_ui_rejects_invalid_year_range_without_server_error(tmp_path, mon
 
     assert response.status_code == 200
     assert "Начальный год не может быть больше конечного года".encode() in response.data
+
+
+def test_scopus_headers_accept_flask_mapping_and_legacy_config():
+    from app.services.scopus import _headers
+
+    class LegacyConfig:
+        SCOPUS_API_KEY = "legacy-key"
+        SCOPUS_INST_TOKEN = "legacy-token"
+
+    mapping_headers = _headers(
+        {"SCOPUS_API_KEY": "mapping-key", "SCOPUS_INST_TOKEN": "mapping-token"}
+    )
+    legacy_headers = _headers(LegacyConfig)
+
+    assert mapping_headers["X-ELS-APIKey"] == "mapping-key"
+    assert mapping_headers["X-ELS-InstToken"] == "mapping-token"
+    assert legacy_headers["X-ELS-APIKey"] == "legacy-key"
+    assert legacy_headers["X-ELS-InstToken"] == "legacy-token"
