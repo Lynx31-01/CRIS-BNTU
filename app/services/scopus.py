@@ -19,12 +19,26 @@ class ScopusError(RuntimeError):
     pass
 
 
+def _config_value(config, name, default=None):
+    """Read a setting from either Flask's mapping or the legacy Config class."""
+    getter = getattr(config, "get", None)
+    if callable(getter):
+        return getter(name, default)
+    return getattr(config, name, default)
+
+
 def _headers(config):
-    if not config.SCOPUS_API_KEY:
+    api_key = _config_value(config, "SCOPUS_API_KEY")
+    if not api_key or not str(api_key).strip():
         raise ScopusError("Не задан SCOPUS_API_KEY (см. .env)")
-    headers = {"X-ELS-APIKey": config.SCOPUS_API_KEY, "Accept": "application/json"}
-    if config.SCOPUS_INST_TOKEN:
-        headers["X-ELS-InstToken"] = config.SCOPUS_INST_TOKEN
+
+    headers = {
+        "X-ELS-APIKey": str(api_key).strip(),
+        "Accept": "application/json",
+    }
+    inst_token = _config_value(config, "SCOPUS_INST_TOKEN")
+    if inst_token and str(inst_token).strip():
+        headers["X-ELS-InstToken"] = str(inst_token).strip()
     return headers
 
 
