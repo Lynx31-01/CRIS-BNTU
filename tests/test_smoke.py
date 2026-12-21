@@ -94,3 +94,102 @@ def test_scopus_normalize_entry():
     assert data["year"] == 2019
     assert data["pub_type"] == "Статья"
     assert data["authors"][0]["scopus_id"] == "5719"
+
+
+def test_import_center_contains_working_form_targets(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    response = client.get("/import")
+
+    assert response.status_code == 200
+    assert b'action="/import/openalex"' in response.data
+    assert b'action="/import/scopus"' in response.data
+    assert b'action="/import/elibrary"' in response.data
+    assert b'accept=".csv,.xlsx"' in response.data
+    assert b'Web of Science' in response.data
+
+
+def test_scopus_import_from_ui_uses_service_and_records_run(tmp_path, monkeypatch):
+    from app.models import ImportRun, Publication
+    from app.routes import importers
+
+    monkeypatch.setenv("SCOPUS_API_KEY", "test-key")
+    monkeypatch.setenv("SCOPUS_AFFIL_ID", "60071488")
+    client = make_client(tmp_path, monkeypatch)
+
+    monkeypatch.setattr(
+        importers.scopus,
+        "search_works",
+        lambda *args, **kwargs: iter(
+            [
+                {
+                    "scopus_id": "85123456789",
+                    "title": "UI Scopus test publication",
+                    "doi": "10.1000/ui-scopus-test",
+                    "year": 2024,
+                    "pub_type": "Статья",
+                    "cited_by_count": 3,
+                    "authors": [{"full_name": "Test Author", "scopus_id": "12345"}],
+                }
+            ]
+        ),
+    )
+
+    response = client.post("/import/scopus", data={}, follow_redirects=True)
+
+    assert response.status_code == 200
+    assert "Scopus: добавлено 1, обновлено 0".encode() in response.data
+
+    with client.application.app_context():
+        assert Publication.query.filter_by(title="UI Scopus test publication").count() == 1
+        run = ImportRun.query.filter_by(source="Scopus").one()
+        assert run.status == "ok"
+        assert run.created_count == 1
+
+
+def test_elibrary_import_from_ui_accepts_csv_and_records_run(tmp_path, monkeypatch):
+    import io
+
+    from app.models import ImportRun, Publication
+
+    client = make_client(tmp_path, monkeypatch)
+    csv_data = (
+        "ID;Название;Год;DOI;Авторы;Цитирований;Название издания\\n"
+        "RINC-001;UI RINC test publication;2025;10.1000/ui-rinc-test;"
+        "Иванов И.И.;1 234;Тестовый журнал\\n"
+    )
+
+    response = client.post(
+        "/import/elibrary",
+        data={
+            "file": (
+                io.BytesIO(csv_data.encode("utf-8")),
+                "rinc-export.csv",
+            )
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert "добавлено 1".encode() in response.data
+
+    with client.application.app_context():
+        publication = Publication.query.filter_by(
+            title="UI RINC test publication"
+        ).one()
+        assert publication.cited_by_count == 1234
+        run = ImportRun.query.filter_by(source="РИНЦ / eLibrary").one()
+        assert run.status == "ok"
+        assert run.created_count == 1
+
+
+def test_import_ui_rejects_invalid_year_range_without_server_error(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    response = client.post(
+        "/import/scopus",
+        data={"affil": "60071488", "year_from": "2025", "year_to": "2020"},
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert "Начальный год не может быть больше конечного года".encode() in response.data
