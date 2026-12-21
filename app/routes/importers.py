@@ -96,7 +96,11 @@ def import_openalex():
     )
     year_from = request.form.get("year_from", type=int)
     year_to = request.form.get("year_to", type=int)
-    _validate_years(year_from, year_to)
+    try:
+        _validate_years(year_from, year_to)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("importers.index"))
 
     if not institution_id:
         flash("Укажите OpenAlex ID организации.", "error")
@@ -141,7 +145,11 @@ def import_scopus():
     )
     year_from = request.form.get("year_from", type=int)
     year_to = request.form.get("year_to", type=int)
-    _validate_years(year_from, year_to)
+    try:
+        _validate_years(year_from, year_to)
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("importers.index"))
 
     if not config.get("SCOPUS_API_KEY"):
         flash("Не настроен SCOPUS_API_KEY в файле .env.", "error")
