@@ -1,94 +1,267 @@
 {% extends "base.html" %}
-{% block title %}Импорт данных — CRIS БНТУ{% endblock %}
+{% block title %}Центр импорта — CRIS БНТУ{% endblock %}
+
 {% block content %}
-<h1>Импорт данных</h1>
+<section class="import-heading">
+    <div>
+        <p class="eyebrow">CRIS · управление источниками</p>
+        <h1>Центр импорта данных</h1>
+        <p class="muted import-lead">
+            Загружайте публикации в общую базу CRIS. Scopus подключается по API,
+            OpenAlex — по API, РИНЦ — через файл экспорта.
+        </p>
+    </div>
+    <div class="import-summary">
+        <span class="summary-number">{{ runs|length }}</span>
+        <span class="summary-label">последних операций</span>
+    </div>
+</section>
 
-<div class="import-grid">
-    <section class="panel">
-        <h2>OpenAlex <span class="badge badge-green">без API-ключа</span></h2>
-        <p class="muted">Полная выгрузка публикаций организации. ID БНТУ в OpenAlex: <code>I45812101</code>.</p>
-        <form method="post" action="{{ url_for('importers.import_openalex') }}">
-            <label>ID организации</label>
-            <input type="text" name="institution_id" value="I45812101" required>
-            <div class="row-2">
+<section class="source-grid">
+    <article class="source-card source-card-openalex">
+        <div class="source-card-top">
+            <div class="source-brand">
+                <span class="source-mark">OA</span>
                 <div>
-                    <label>Год с</label>
-                    <input type="number" name="year_from" min="1900" max="2100" placeholder="напр. 2015">
-                </div>
-                <div>
-                    <label>Год по</label>
-                    <input type="number" name="year_to" min="1900" max="2100" placeholder="напр. 2025">
-                </div>
-            </div>
-            <label>E-mail (вежливый пул, ускоряет API)</label>
-            <input type="email" name="mailto" placeholder="науч.секретарь@bntu.by">
-            <button type="submit" class="btn btn-primary">Импортировать</button>
-        </form>
-    </section>
-
-    <section class="panel">
-        <h2>Scopus <span class="badge badge-blue">нужен API-ключ</span></h2>
-        <p class="muted">Ключ задаётся в файле <code>.env</code> (SCOPUS_API_KEY). Укажите ID организации в Scopus или её точное название. Связь с авторами появляется при импорте из OpenAlex (сопоставление по DOI).</p>
-        <form method="post" action="{{ url_for('importers.import_scopus') }}">
-            <label>ID или название организации (AFFIL)</label>
-            <input type="text" name="affil" placeholder="напр. 60071488 или Belarusian National Technical University">
-            <div class="row-2">
-                <div>
-                    <label>Год с</label>
-                    <input type="number" name="year_from" min="1900" max="2100">
-                </div>
-                <div>
-                    <label>Год по</label>
-                    <input type="number" name="year_to" min="1900" max="2100">
+                    <h2>OpenAlex</h2>
+                    <p class="source-subtitle">Международная открытая база</p>
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary">Импортировать</button>
+            <span class="source-status {% if source_status.openalex.ready %}is-ready{% else %}is-check{% endif %}">
+                {% if source_status.openalex.ready %}Доступен{% else %}Проверьте настройки{% endif %}
+            </span>
+        </div>
+
+        <p class="source-description">
+            Импорт публикаций и авторов по идентификатору организации.
+            Для полной выгрузки добавьте API-ключ OpenAlex в файл <code>.env</code>.
+        </p>
+
+        <div class="source-meta">
+            <span>Ключ API</span>
+            <strong>{% if config.OPENALEX_API_KEY %}Настроен{% else %}Не указан{% endif %}</strong>
+        </div>
+        <div class="source-meta">
+            <span>Организация</span>
+            <strong>{{ config.OPENALEX_INSTITUTION_ID }}</strong>
+        </div>
+
+        <form method="post" action="{{ url_for('importers.import_openalex') }}" class="source-form">
+            <label for="openalex-institution">OpenAlex ID организации</label>
+            <input
+                id="openalex-institution"
+                type="text"
+                name="institution_id"
+                value="{{ config.OPENALEX_INSTITUTION_ID }}"
+                placeholder="I45812101"
+                required
+            >
+
+            <div class="field-pair">
+                <div>
+                    <label for="openalex-from">Год с</label>
+                    <input id="openalex-from" type="number" name="year_from" min="1900" max="2100" placeholder="2015">
+                </div>
+                <div>
+                    <label for="openalex-to">Год по</label>
+                    <input id="openalex-to" type="number" name="year_to" min="1900" max="2100" placeholder="2026">
+                </div>
+            </div>
+
+            <label for="openalex-mailto">E-mail для API (необязательно)</label>
+            <input
+                id="openalex-mailto"
+                type="email"
+                name="mailto"
+                value="{{ config.OPENALEX_MAILTO }}"
+                placeholder="name@bntu.by"
+            >
+
+            <button type="submit" class="btn btn-primary source-submit">
+                Запустить импорт OpenAlex
+            </button>
         </form>
-    </section>
+        <p class="source-footnote">{{ source_status.openalex.detail }}</p>
+    </article>
 
-    <section class="panel">
-        <h2>РИНЦ / eLibrary <span class="badge badge-orange">CSV или XLSX</span></h2>
-        <p class="muted">У eLibrary нет открытого REST API. Выгрузите список публикаций в личном кабинете (Наука → Публикации → Экспорт) и загрузите файл сюда.</p>
-        <form method="post" action="{{ url_for('importers.import_elibrary') }}" enctype="multipart/form-data">
-            <label>Файл выгрузки</label>
-            <input type="file" name="file" accept=".csv,.xlsx,.xls" required>
-            <button type="submit" class="btn btn-primary">Загрузить</button>
+    <article class="source-card source-card-scopus">
+        <div class="source-card-top">
+            <div class="source-brand">
+                <span class="source-mark">SC</span>
+                <div>
+                    <h2>Scopus</h2>
+                    <p class="source-subtitle">Elsevier · Search API</p>
+                </div>
+            </div>
+            <span class="source-status {% if source_status.scopus.ready %}is-ready{% else %}is-check{% endif %}">
+                {% if source_status.scopus.ready %}Настроен{% else %}Проверьте .env{% endif %}
+            </span>
+        </div>
+
+        <p class="source-description">
+            Импортируйте публикации БНТУ напрямую из Scopus. Используется тот же
+            Python-адаптер, что и при запуске импорта из командной строки.
+        </p>
+
+        <div class="source-meta">
+            <span>API-ключ</span>
+            <strong>{% if config.SCOPUS_API_KEY %}Настроен{% else %}Не указан{% endif %}</strong>
+        </div>
+        <div class="source-meta">
+            <span>Affiliation</span>
+            <strong>{% if config.SCOPUS_AFFIL_ID %}{{ config.SCOPUS_AFFIL_ID }}{% elif config.SCOPUS_AFFIL_QUERY %}Название задано{% else %}Не задан{% endif %}</strong>
+        </div>
+
+        <form method="post" action="{{ url_for('importers.import_scopus') }}" class="source-form">
+            <label for="scopus-affil">Scopus Affiliation ID или название</label>
+            <input
+                id="scopus-affil"
+                type="text"
+                name="affil"
+                value="{{ config.SCOPUS_AFFIL_ID or config.SCOPUS_AFFIL_QUERY }}"
+                placeholder="ID организации или Belarusian National Technical University"
+                required
+            >
+
+            <div class="field-pair">
+                <div>
+                    <label for="scopus-from">Год с</label>
+                    <input id="scopus-from" type="number" name="year_from" min="1900" max="2100" placeholder="2015">
+                </div>
+                <div>
+                    <label for="scopus-to">Год по</label>
+                    <input id="scopus-to" type="number" name="year_to" min="1900" max="2100" placeholder="2026">
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary source-submit">
+                Запустить импорт Scopus
+            </button>
         </form>
-    </section>
+        <p class="source-footnote">{{ source_status.scopus.detail }}</p>
+    </article>
 
-    <section class="panel">
-        <h2>Web of Science <span class="badge badge-gray">в разработке</span></h2>
-        <p class="muted">Требуется подписка на InCites / WoS Lite API. Модуль подключим, когда у лаборатории будет доступ.</p>
-    </section>
-</div>
+    <article class="source-card source-card-elibrary">
+        <div class="source-card-top">
+            <div class="source-brand">
+                <span class="source-mark">Р</span>
+                <div>
+                    <h2>РИНЦ / eLibrary</h2>
+                    <p class="source-subtitle">Российский индекс научного цитирования</p>
+                </div>
+            </div>
+            <span class="source-status is-ready">Импорт файла</span>
+        </div>
 
-<section class="panel">
-    <h2>История импортов</h2>
+        <p class="source-description">
+            Получите экспорт публикаций в личном кабинете eLibrary и загрузите его сюда.
+            Прямой открытый API для этого сценария не используется.
+        </p>
+
+        <div class="file-hint">
+            <strong>Поддерживаемые форматы</strong>
+            <span>CSV · XLSX</span>
+            <small>Старый формат XLS предварительно сохраните как XLSX.</small>
+        </div>
+
+        <form
+            method="post"
+            action="{{ url_for('importers.import_elibrary') }}"
+            enctype="multipart/form-data"
+            class="source-form"
+        >
+            <label for="elibrary-file">Файл выгрузки eLibrary</label>
+            <input
+                id="elibrary-file"
+                type="file"
+                name="file"
+                accept=".csv,.xlsx"
+                required
+            >
+            <button type="submit" class="btn btn-primary source-submit">
+                Загрузить публикации РИНЦ
+            </button>
+        </form>
+        <p class="source-footnote">
+            Система распознаёт названия, годы, DOI, издания, авторов и число цитирований из поддерживаемых столбцов.
+        </p>
+    </article>
+
+    <article class="source-card source-card-wos source-card-future">
+        <div class="source-card-top">
+            <div class="source-brand">
+                <span class="source-mark">WoS</span>
+                <div>
+                    <h2>Web of Science</h2>
+                    <p class="source-subtitle">Clarivate</p>
+                </div>
+            </div>
+            <span class="source-status is-planned">Следующий этап</span>
+        </div>
+        <p class="source-description">
+            Отдельный адаптер подключим после проверки доступности WoS Starter API
+            и прав БНТУ на получение публикаций и библиометрических показателей.
+        </p>
+        <div class="future-note">
+            <strong>Пока не подключён</strong>
+            <span>Кнопка импорта появится после настройки API-доступа.</span>
+        </div>
+    </article>
+</section>
+
+<section class="panel import-history">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Журнал операций</p>
+            <h2>История импорта</h2>
+        </div>
+        <span class="history-count">{{ runs|length }} из последних 20</span>
+    </div>
+
     <div class="table-wrap">
         <table>
             <thead>
-            <tr><th>Источник</th><th>Параметры</th><th>Статус</th><th>Добавлено</th><th>Обновлено</th><th>Начало</th><th>Ошибка</th></tr>
+                <tr>
+                    <th>Источник</th>
+                    <th>Параметры</th>
+                    <th>Результат</th>
+                    <th>Добавлено</th>
+                    <th>Обновлено</th>
+                    <th>Дата и время</th>
+                    <th>Сообщение</th>
+                </tr>
             </thead>
             <tbody>
-            {% for run in runs %}
-            <tr>
-                <td>{{ run.source }}</td>
-                <td>{{ run.params or '—' }}</td>
-                <td>
-                    <span class="badge {% if run.status == 'ok' %}badge-green{% elif run.status == 'error' %}badge-red{% else %}badge-gray{% endif %}">
-                        {{ run.status }}
-                    </span>
-                </td>
-                <td>{{ run.created_count }}</td>
-                <td>{{ run.updated_count }}</td>
-                <td>{{ run.started_at.strftime('%d.%m.%Y %H:%M') if run.started_at else '—' }}</td>
-                <td class="muted">{{ run.error_message | truncate(60) if run.error_message else '—' }}</td>
-            </tr>
-            {% else %}
-            <tr><td colspan="7" class="muted">Импортов ещё не было</td></tr>
-            {% endfor %}
+                {% for run in runs %}
+                <tr>
+                    <td><strong>{{ run.source }}</strong></td>
+                    <td class="history-params">{{ run.params or '—' }}</td>
+                    <td>
+                        <span class="history-status {% if run.status == 'ok' %}is-success{% elif run.status == 'error' %}is-error{% else %}is-running{% endif %}">
+                            {% if run.status == 'ok' %}Успешно{% elif run.status == 'error' %}Ошибка{% else %}В процессе{% endif %}
+                        </span>
+                    </td>
+                    <td>{{ run.created_count or 0 }}</td>
+                    <td>{{ run.updated_count or 0 }}</td>
+                    <td>{{ run.started_at.strftime('%d.%m.%Y %H:%M') if run.started_at else '—' }}</td>
+                    <td class="history-error" title="{{ run.error_message or '' }}">
+                        {{ run.error_message | truncate(100) if run.error_message else '—' }}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-history">
+                        Импортов пока не было. Запустите первую загрузку выше.
+                    </td>
+                </tr>
+                {% endfor %}
             </tbody>
         </table>
     </div>
 </section>
+
+<p class="import-disclaimer">
+    Импорт выполняется на сервере CRIS и записывает данные в подключённую базу.
+    Не запускайте один и тот же большой импорт одновременно из браузера и PowerShell.
+</p>
 {% endblock %}
