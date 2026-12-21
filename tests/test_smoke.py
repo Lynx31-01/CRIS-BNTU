@@ -164,7 +164,7 @@ def test_elibrary_import_from_ui_accepts_csv_and_records_run(tmp_path, monkeypat
     from app.models import ImportRun, Publication
 
     client = make_client(tmp_path, monkeypatch)
-    csv_data = "\\n".join(
+    csv_data = "\n".join(
         [
             "ID;Название;Год;DOI;Авторы;Цитирований;Название издания",
             "RINC-001;UI RINC test publication;2025;10.1000/ui-rinc-test;Иванов И.И.;1 234;Тестовый журнал",
