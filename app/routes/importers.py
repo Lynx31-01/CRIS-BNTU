@@ -66,7 +66,7 @@ def _finish_run(run_id, status, created=0, updated=0, error=None):
 
 def _validate_years(year_from, year_to):
     if year_from is not None and year_to is not None and year_from > year_to:
-        raise ValueError("Начальный год не может быть больше конечного")
+        raise ValueError("Начальный год не может быть больше конечного года")
 
 
 def _fail_import(run_id, source_label, exc):
