@@ -9,7 +9,7 @@ from striprtf.striprtf import rtf_to_text
 from ..models import Author, FacultyStaff, db
 
 
-STAFF_LINE_RE = re.compile(r"^\s*(\d+)\s*\.\s*(.*?)\s{2,}(.*?)\s*$")
+STAFF_LINE_RE = re.compile(r"^\s*(\d+)\s*\.\s*(.*?)(?:\t+| {2,})(.*?)\s*$")
 FACULTY_RE = re.compile(r"^Факультет\s+(.+)$", re.IGNORECASE)
 DEPARTMENT_RE = re.compile(r"^Кафедра\s+(.+)$", re.IGNORECASE)
 PAGE_RE = re.compile(r"^\d{1,3}$")
