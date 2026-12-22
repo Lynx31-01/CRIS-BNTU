@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Импорт реестра ППС · CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Импорт реестра ППС</h1>
+<section class="panel">
+<p>Загрузчик читает исходный RTF-список, распознаёт строки сотрудников, сохраняет факультеты, кафедры и подразделения вне факультетов. Сначала будет показан предварительный просмотр — база данных на этом шаге не изменяется.</p>
+<p class="muted">Исходные ФИО и должности сохраняются без попыток восстановить полные имена. Нестандартные записи будут отмечены для проверки.</p>
+<form method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Файл списка ППС (RTF, до 16 МБ)</label>
+<input type="file" name="file" accept=".rtf" required>
+<button type="submit" class="btn btn-primary">Проверить файл</button>
+</form>
+</section>
+{% endblock %}

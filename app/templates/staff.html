@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Реестр ППС · CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Реестр профессорско-преподавательского состава</h1>
+<p class="muted">Справочник сотрудников ведётся независимо от публикационной активности. Сопоставление с авторами научных баз требует проверки.</p>
+<p><a class="btn btn-primary" href="{{ url_for('staff.import_preview') }}">Импортировать список ППС</a></p>
+
+<section class="cards">
+    <div class="card"><div class="card-label">Всего записей в реестре</div><div class="card-value">{{ staff|length }}</div></div>
+    <div class="card"><div class="card-label">Активных в выборке</div><div class="card-value">{{ staff|selectattr('is_active')|list|length }}</div></div>
+    <div class="card"><div class="card-label">Сопоставлено с авторами</div><div class="card-value">{{ staff|selectattr('match_status', 'equalto', 'matched')|list|length }}</div></div>
+</section>
+
+<section class="panel">
+    <form method="get" class="filters">
+        <input type="text" name="q" value="{{ search }}" placeholder="Поиск по фамилии и инициалам">
+        <select name="faculty">
+            <option value="">Все факультеты</option>
+            {% for item in faculty_options %}<option value="{{ item }}" {% if faculty == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+        <select name="department">
+            <option value="">Все кафедры</option>
+            {% for item in department_options %}<option value="{{ item }}" {% if department == item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+        </select>
+        <select name="status">
+            <option value="active" {% if status == 'active' %}selected{% endif %}>Активные</option>
+            <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Неактивные</option>
+            <option value="all" {% if status == 'all' %}selected{% endif %}>Все статусы</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Применить</button>
+        <a class="btn" href="{{ url_for('staff.index') }}">Сбросить</a>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Сотрудник</th><th>Факультет</th><th>Кафедра</th><th>Должность по списку</th><th>Связь с автором</th><th>Публикации</th></tr></thead>
+            <tbody>
+            {% for person in staff %}
+                <tr>
+                    <td><strong>{{ person.full_name_short }}</strong>{% if not person.is_active %}<br><span class="badge badge-gray">Неактивен</span>{% endif %}</td>
+                    <td>{{ person.faculty_abbr }}</td>
+                    <td>{{ person.department }}</td>
+                    <td>{{ person.position_raw or '—' }}</td>
+                    <td>
+                        {% if person.match_status == 'matched' and person.author %}
+                            <span class="badge badge-green">Сопоставлен</span><br>
+                            <a href="{{ url_for('authors.author_detail', author_id=person.author.id) }}">{{ person.author.full_name }}</a>
+                        {% elif person.match_status == 'ambiguous' %}
+                            <span class="badge badge-orange">Неоднозначно</span>
+                        {% elif person.match_status == 'manual' %}
+                            <span class="badge badge-blue">Вручную</span>
+                        {% else %}
+                            <span class="badge badge-gray">Не сопоставлен</span>
+                        {% endif %}
+                    </td>
+                    <td>{% if person.author %}{{ person.author.publications_count }}{% else %}—{% endif %}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="empty-state">Реестр пока пуст. После подготовки проверенного списка сотрудников его можно будет загрузить отдельной процедурой импорта.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Проверка списка ППС · CRIS БНТУ{% endblock %}
+{% block content %}
+<h1>Предварительная проверка списка ППС</h1>
+<p class="muted">Файл: {{ filename }} · версия списка: {{ source_list }}. Ничего ещё не записано в базу данных.\nСокращения факультетов предварительные и сформированы из названий; перед итоговой статистикой их нужно сверить с официальным справочником.</p>
+<section class="cards">
+<div class="card"><div class="card-label">Распознано строк</div><div class="card-value">{{ rows|length }}</div></div>
+<div class="card"><div class="card-label">Предупреждений</div><div class="card-value">{{ warnings|length }}</div></div>
+<div class="card"><div class="card-label">Разных подразделений</div><div class="card-value">{{ rows|map(attribute='faculty_raw')|unique|list|length }}</div></div>
+</section>
+<section class="panel"><h2>Первые 100 записей</h2><div class="table-wrap"><table>
+<thead><tr><th>Строка</th><th>ФИО из источника</th><th>Подразделение</th><th>Кафедра / отдел</th><th>Должность и примечания</th></tr></thead>
+<tbody>{% for person in rows[:100] %}<tr><td>{{ person.source_line }}</td><td>{{ person.full_name_short }}</td><td>{{ person.faculty_raw }} <span class="badge">{{ person.faculty_abbr }}</span></td><td>{{ person.department }}</td><td>{{ person.position_raw }}</td></tr>{% endfor %}</tbody>
+</table></div>{% if rows|length > 100 %}<p class="muted">Показаны первые 100 из {{ rows|length }} записей. Все распознанные записи будут включены в импорт.</p>{% endif %}</section>
+<section class="panel"><h2>Предупреждения для ручной проверки</h2>
+{% if warnings %}<div class="table-wrap"><table><thead><tr><th>Строка</th><th>Фрагмент источника</th><th>Причина</th></tr></thead><tbody>{% for warning in warnings %}<tr><td>{{ warning.line }}</td><td>{{ warning.text }}</td><td>{{ warning.reason }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="muted">Синтаксических предупреждений не обнаружено. Это не гарантирует отсутствие ошибок в самом документе.</p>{% endif %}</section>
+<section class="panel"><h2>Подтверждение импорта</h2>
+<p>Для защиты от случайной записи файл нужно выбрать повторно. Импорт обновляет строки по ключам источника и не удаляет сотрудников, которых нет в повторной загрузке.</p>
+<form method="post" action="{{ url_for('staff.import_confirm') }}" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">\n<input type="hidden" name="expected_digest" value="{{ expected_digest }}">
+<label>Повторно выберите тот же файл RTF</label><input type="file" name="file" accept=".rtf" required>
+<button type="submit" class="btn btn-primary">Подтвердить и записать {{ rows|length }} строк</button>
+<a class="btn" href="{{ url_for('staff.import_preview') }}">Отмена</a>
+</form></section>
+{% endblock %}

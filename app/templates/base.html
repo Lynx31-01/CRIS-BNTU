@@ -14,6 +14,7 @@
             <a href="{{ url_for('main.index') }}" {% if request.endpoint == 'main.index' %}class="active"{% endif %}>Дашборд</a>
             <a href="{{ url_for('publications.list_publications') }}" {% if request.endpoint == 'publications.list_publications' %}class="active"{% endif %}>Публикации</a>
             <a href="{{ url_for('authors.list_authors') }}" {% if request.endpoint == 'authors.list_authors' %}class="active"{% endif %}>Авторы</a>
+            <a href="{{ url_for('staff.index') }}" {% if request.endpoint == 'staff.index' %}class="active"{% endif %}>Реестр ППС</a>
             <a href="{{ url_for('reports.index') }}" {% if request.endpoint == 'reports.index' %}class="active"{% endif %}>Отчёты</a>
             <a href="{{ url_for('importers.index') }}" {% if request.endpoint == 'importers.index' %}class="active"{% endif %}>Импорт данных</a>
         </nav>
