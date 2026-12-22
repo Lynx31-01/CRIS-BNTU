@@ -50,11 +50,13 @@ def create_app(config_class=Config):
     from .routes.publications import publications_bp
     from .routes.importers import importers_bp
     from .routes.reports import reports_bp
+    from .routes.staff import staff_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(authors_bp)
     app.register_blueprint(publications_bp)
     app.register_blueprint(importers_bp)
     app.register_blueprint(reports_bp)
+    app.register_blueprint(staff_bp)
 
     return app
