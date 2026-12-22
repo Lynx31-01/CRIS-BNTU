@@ -52,7 +52,7 @@ def parse_staff_text(text, source_list="01.10.2026"):
     department = "Неуказанное подразделение"
 
     for line_number, raw_line in enumerate((text or "").splitlines(), start=1):
-        line = " ".join(raw_line.split())
+        line = raw_line.strip()
         if not line or PAGE_RE.fullmatch(line):
             continue
         if line.upper() in {"КАФЕДРЫ УНИВЕРСИТЕТА", "ФИЛИАЛЫ"}:
