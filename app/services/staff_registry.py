@@ -29,6 +29,23 @@ def faculty_abbreviation(value):
     return "".join(word[0].upper() for word in words)[:32] or "ВФ"
 
 
+def _active_on_reference_date(position, reference_date=date(2026, 10, 1)):
+    """Interpret explicit employment dates as of the staff-list reference date."""
+    value = (position or "").casefold()
+    fired = re.search(r"уволен(?:а)?\\s*(\\d{2}\\.\\d{2}\\.\\d{4})?", value)
+    if fired:
+        if not fired.group(1):
+            return False
+        return datetime.strptime(fired.group(1), "%d.%m.%Y").date() > reference_date
+    starts = re.search(r"\\bс\\s+(\\d{2}\\.\\d{2}\\.\\d{4})", value)
+    if starts and datetime.strptime(starts.group(1), "%d.%m.%Y").date() > reference_date:
+        return False
+    ends = re.search(r"\\bпо\\s+(\\d{2}\\.\\d{2}\\.\\d{4})", value)
+    if ends and datetime.strptime(ends.group(1), "%d.%m.%Y").date() < reference_date:
+        return False
+    return True
+
+
 def parse_staff_text(text, source_list="01.10.2026"):
     """Parse extracted RTF text into reviewable staff rows; preserve source wording."""
     rows, warnings = [], []
@@ -77,7 +94,7 @@ def parse_staff_text(text, source_list="01.10.2026"):
                 "faculty_abbr": faculty_abbr,
                 "department": department,
                 "position_raw": position,
-                "is_active": True,
+                "is_active": _active_on_reference_date(position),
                 "source_line": line_number,
             })
             continue
