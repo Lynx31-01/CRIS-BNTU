@@ -18,7 +18,7 @@
 <section class="panel"><h2>Подтверждение импорта</h2>
 <p>Для защиты от случайной записи файл нужно выбрать повторно. Импорт обновляет строки по ключам источника и не удаляет сотрудников, которых нет в повторной загрузке.</p>
 <form method="post" action="{{ url_for('staff.import_confirm') }}" enctype="multipart/form-data">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">\n<input type="hidden" name="expected_digest" value="{{ expected_digest }}">
 <label>Повторно выберите тот же файл RTF</label><input type="file" name="file" accept=".rtf" required>
 <button type="submit" class="btn btn-primary">Подтвердить и записать {{ rows|length }} строк</button>
 <a class="btn" href="{{ url_for('staff.import_preview') }}">Отмена</a>
