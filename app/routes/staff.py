@@ -1,7 +1,7 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..models import FacultyStaff
-from ..services.staff_registry import read_staff_rtf, upsert_staff_rows
+from ..services.staff_registry import read_staff_rtf, staff_file_digest, upsert_staff_rows
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/staff")
 SOURCE_LIST = "01.10.2026"
