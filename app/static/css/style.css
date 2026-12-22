@@ -1,4 +1,11 @@
 :root {
+    --bntu-green: #007a3d;
+    --bntu-green-dark: #00562b;
+    --bntu-green-soft: #e8f5ee;
+    --bntu-border: #d5e4dc;
+    --bntu-bg: #f6f9f7;
+    --bntu-text: #16231c;
+    --bntu-muted: #5b6d63;
     --primary: #0a5c8f;
     --primary-dark: #084a73;
     --bg: #f4f6f9;
