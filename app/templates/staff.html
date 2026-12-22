@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Реестр профессорско-преподавательского состава</h1>
 <p class="muted">Справочник сотрудников ведётся независимо от публикационной активности. Сопоставление с авторами научных баз требует проверки.</p>
+<p><a class="btn btn-primary" href="{{ url_for('staff.import_preview') }}">Импортировать список ППС</a></p>
 
 <section class="cards">
     <div class="card"><div class="card-label">Всего записей в реестре</div><div class="card-value">{{ staff|length }}</div></div>
