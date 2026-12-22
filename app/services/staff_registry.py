@@ -2,9 +2,7 @@ from datetime import datetime, timezone
 import re
 import unicodedata
 
-from sqlalchemy import UniqueConstraint
-
-from .models import Author, FacultyStaff, db
+from ..models import Author, FacultyStaff, db
 
 
 def normalize_person_name(value):
