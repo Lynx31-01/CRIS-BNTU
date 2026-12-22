@@ -1,6 +1,6 @@
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from ..models import FacultyStaff
+from ..models import FacultyStaff, db
 from ..services.staff_registry import read_staff_rtf, staff_file_digest, upsert_staff_rows
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/staff")
@@ -37,7 +37,9 @@ def index():
         row[0] for row in department_query.with_entities(FacultyStaff.department)
         .distinct().order_by(FacultyStaff.department).all()
     ]
-    staff = query.order_by(FacultyStaff.faculty_abbr, FacultyStaff.department, FacultyStaff.full_name_short).all()
+    staff = query.order_by(
+        FacultyStaff.faculty_abbr, FacultyStaff.department, FacultyStaff.full_name_short
+    ).all()
     return render_template(
         "staff.html", staff=staff, search=search, faculty=faculty,
         department=department, status=status, faculty_options=faculty_options,
@@ -49,23 +51,19 @@ def index():
 def import_preview():
     if request.method == "GET":
         return render_template("staff_import.html")
-
     file = request.files.get("file")
     if not file or not file.filename:
         flash("Выберите исходный RTF-файл.", "error")
         return redirect(url_for("staff.import_preview"))
     try:
+        digest = staff_file_digest(file)
         rows, warnings = read_staff_rtf(file, SOURCE_LIST)
     except Exception as exc:
         flash(f"Не удалось прочитать список: {exc}", "error")
         return redirect(url_for("staff.import_preview"))
-
     return render_template(
-        "staff_import_preview.html",
-        rows=rows,
-        warnings=warnings,
-        source_list=SOURCE_LIST,
-        filename=file.filename,
+        "staff_import_preview.html", rows=rows, warnings=warnings,
+        source_list=SOURCE_LIST, filename=file.filename, expected_digest=digest,
     )
 
 
@@ -76,6 +74,8 @@ def import_confirm():
         flash("Для подтверждения выберите тот же RTF-файл повторно.", "error")
         return redirect(url_for("staff.import_preview"))
     try:
+        if staff_file_digest(file) != request.form.get("expected_digest"):
+            raise ValueError("Файл отличается от того, который был показан в предварительном просмотре.")
         rows, warnings = read_staff_rtf(file, SOURCE_LIST)
         result = upsert_staff_rows(rows, SOURCE_LIST, dry_run=False)
         flash(
@@ -85,7 +85,6 @@ def import_confirm():
             "success",
         )
     except Exception as exc:
-        from ..models import db
         db.session.rollback()
         flash(f"Импорт не выполнен: {exc}", "error")
     return redirect(url_for("staff.index"))
