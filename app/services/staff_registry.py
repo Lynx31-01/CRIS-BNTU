@@ -50,6 +50,7 @@ def parse_staff_text(text, source_list="01.10.2026"):
     faculty_raw = "Подразделения вне факультетов"
     faculty_abbr = "ВФ"
     department = "Неуказанное подразделение"
+    pending_department = False
 
     for line_number, raw_line in enumerate((text or "").splitlines(), start=1):
         line = raw_line.strip()
@@ -64,6 +65,7 @@ def parse_staff_text(text, source_list="01.10.2026"):
 
         faculty_match = FACULTY_RE.match(line)
         if faculty_match:
+            pending_department = False
             faculty_raw = line
             faculty_abbr = faculty_abbreviation(faculty_match.group(1))
             department = "Руководство факультета"
@@ -72,10 +74,12 @@ def parse_staff_text(text, source_list="01.10.2026"):
         department_match = DEPARTMENT_RE.match(line)
         if department_match:
             department = line
+            pending_department = line.count(chr(34)) % 2 == 1 or line.endswith("-")
             continue
 
         match = STAFF_LINE_RE.match(line)
         if match:
+            pending_department = False
             _, name, position = match.groups()
             name, position = name.strip(), position.strip()
             if not name or not position:
