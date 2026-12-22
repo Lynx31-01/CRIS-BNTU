@@ -24,7 +24,7 @@ def normalize_person_name(value):
 
 def faculty_abbreviation(value):
     """Create a readable provisional abbreviation from a faculty title."""
-    words = re.findall(r"[А-ЯЁA-Z][А-ЯЁа-яёA-Za-z-]*", value or "")
+    words = re.findall(r"[А-ЯЁA-Zа-яёa-z][А-ЯЁа-яёA-Za-z-]*", value or "")
     words = [word for word in words if word.casefold() not in {"факультет"}]
     return "".join(word[0].upper() for word in words)[:32] or "ВФ"
 
