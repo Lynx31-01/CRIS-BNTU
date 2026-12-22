@@ -56,3 +56,10 @@ def test_faculty_staff_is_independent_and_author_is_optional():
     assert FacultyStaff.author_id.property.columns[0].nullable is True
     assert FacultyStaff.__table__.c.is_active.default.arg is True
     assert FacultyStaff.__table__.c.match_status.default.arg == "unmatched"
+
+def test_parse_staff_text_supports_tab_separated_columns():
+    rows, warnings = parse_staff_text("Ректорат\n1.Гусев О.К.\tректор")
+    assert len(rows) == 1
+    assert rows[0]["full_name_short"] == "Гусев О.К."
+    assert rows[0]["position_raw"] == "ректор"
+    assert not warnings
