@@ -103,7 +103,7 @@ def parse_staff_text(text, source_list="01.10.2026"):
             })
             continue
 
-        if faculty_raw == "Подразделения вне факультетов" and len(line) <= 180:
+        if pending_department and not PAGE_RE.fullmatch(line):\n            department = f"{department} {line}"\n            if line.count(chr(34)) % 2 == 1:\n                pending_department = False\n            continue\n\n        if faculty_raw == "Подразделения вне факультетов" and len(line) <= 180:
             if re.search(r"[А-ЯЁа-яё]", line) and not re.match(r"^\d", line):
                 department = line
 
