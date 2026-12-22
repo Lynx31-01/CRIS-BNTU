@@ -1,8 +1,10 @@
-from flask import Blueprint, render_template, request
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from ..models import FacultyStaff
+from ..services.staff_registry import read_staff_rtf, upsert_staff_rows
 
 staff_bp = Blueprint("staff", __name__, url_prefix="/staff")
+SOURCE_LIST = "01.10.2026"
 
 
 @staff_bp.get("/")
@@ -37,12 +39,53 @@ def index():
     ]
     staff = query.order_by(FacultyStaff.faculty_abbr, FacultyStaff.department, FacultyStaff.full_name_short).all()
     return render_template(
-        "staff.html",
-        staff=staff,
-        search=search,
-        faculty=faculty,
-        department=department,
-        status=status,
-        faculty_options=faculty_options,
+        "staff.html", staff=staff, search=search, faculty=faculty,
+        department=department, status=status, faculty_options=faculty_options,
         department_options=department_options,
     )
+
+
+@staff_bp.route("/import", methods=["GET", "POST"])
+def import_preview():
+    if request.method == "GET":
+        return render_template("staff_import.html")
+
+    file = request.files.get("file")
+    if not file or not file.filename:
+        flash("Выберите исходный RTF-файл.", "error")
+        return redirect(url_for("staff.import_preview"))
+    try:
+        rows, warnings = read_staff_rtf(file, SOURCE_LIST)
+    except Exception as exc:
+        flash(f"Не удалось прочитать список: {exc}", "error")
+        return redirect(url_for("staff.import_preview"))
+
+    return render_template(
+        "staff_import_preview.html",
+        rows=rows,
+        warnings=warnings,
+        source_list=SOURCE_LIST,
+        filename=file.filename,
+    )
+
+
+@staff_bp.post("/import/confirm")
+def import_confirm():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        flash("Для подтверждения выберите тот же RTF-файл повторно.", "error")
+        return redirect(url_for("staff.import_preview"))
+    try:
+        rows, warnings = read_staff_rtf(file, SOURCE_LIST)
+        result = upsert_staff_rows(rows, SOURCE_LIST, dry_run=False)
+        flash(
+            f"Импорт списка {SOURCE_LIST}: добавлено {result['created']}, "
+            f"обновлено {result['updated']}, пропущено {result['skipped']}. "
+            f"Строк с предупреждениями: {len(warnings)}.",
+            "success",
+        )
+    except Exception as exc:
+        from ..models import db
+        db.session.rollback()
+        flash(f"Импорт не выполнен: {exc}", "error")
+    return redirect(url_for("staff.index"))
