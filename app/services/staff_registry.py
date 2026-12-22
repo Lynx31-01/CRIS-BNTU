@@ -109,7 +109,7 @@ def parse_staff_text(text, source_list="01.10.2026"):
     return rows, warnings
 
 
-def read_staff_rtf(file_storage, source_list="01.10.2026"):
+def staff_file_digest(file_storage):\n    file_storage.stream.seek(0)\n    digest = hashlib.sha256(file_storage.read()).hexdigest()\n    file_storage.stream.seek(0)\n    return digest\n\n\ndef read_staff_rtf(file_storage, source_list="01.10.2026"):
     filename = (file_storage.filename or "").lower()
     if not filename.endswith(".rtf"):
         raise ValueError("Для этого загрузчика нужен исходный файл RTF.")
